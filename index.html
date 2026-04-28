@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Arbitrage Scout</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a26;
+  --border: #2a2a3a;
+  --accent: #7c6aff;
+  --accent2: #ff6a6a;
+  --green: #00e5a0;
+  --yellow: #ffd166;
+  --text: #e8e8f0;
+  --muted: #666680;
+  --dim: #333348;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* グリッドテクスチャ背景 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(124,106,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,106,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ヘッダー */
+header {
+  position: relative;
+  z-index: 10;
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(10,10,15,0.9);
+  backdrop-filter: blur(12px);
+}
+
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.logo .jp { color: var(--accent2); }
+.logo .arrow { color: var(--muted); margin: 0 6px; }
+.logo .us { color: var(--accent); }
+
+.badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--dim);
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+
+/* APIキー設定 */
+.api-bar {
+  position: relative;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 32px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.api-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.api-input {
+  flex: 1;
+  min-width: 200px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  transition: border-color 0.2s;
+}
+.api-input:focus { outline: none; border-color: var(--accent); }
+.api-input::placeholder { color: #333348; }
+
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+  transition: all 0.3s;
+  flex-shrink: 0;
+}
+.dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+.btn-save {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn-save:hover { border-color: var(--accent); color: var(--accent); }
+
+/* メイン */
+main {
+  position: relative;
+  z-index: 10;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 40px 32px;
+}
+
+/* 検索エリア */
+.search-area {
+  margin-bottom: 40px;
+}
+
+.search-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  line-height: 1.2;
+}
+.search-title .hl { color: var(--accent); }
+
+.search-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.search-box {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 16px 20px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: border-color 0.2s;
+}
+.search-input:focus { outline: none; border-color: var(--accent); }
+.search-input::placeholder { color: var(--dim); }
+
+.btn-search {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 16px 32px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn-search:hover { background: #6a58ee; transform: translateY(-1px); }
+.btn-search:disabled { background: var(--dim); cursor: not-allowed; transform: none; }
+
+/* クイックタグ */
+.quick-tags {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.quick-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tag {
+  background: transparent;
+  border: 1px solid var(--dim);
+  color: var(--muted);
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.tag:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,106,255,0.08); }
+
+/* ステータスバー */
+.status-bar {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 24px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.status-bar.active { display: flex; }
+.status-spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* サマリーカード */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 32px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.4s, transform 0.4s;
+}
+.summary-grid.visible { opacity: 1; transform: translateY(0); }
+
+.summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.summary-card .s-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+.summary-card .s-val {
+  font-family: 'Syne', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+}
+.s-val.purple { color: var(--accent); }
+.s-val.green { color: var(--green); }
+.s-val.red { color: var(--accent2); }
+.s-val.yellow { color: var(--yellow); }
+
+/* 結果ヘッダー */
+.results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.results-title {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sort-note {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+/* 商品カード */
+.item-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: 48px auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  opacity: 0;
+  animation: slideIn 0.3s forwards;
+}
+.item-card:hover {
+  border-color: var(--accent);
+  background: var(--surface2);
+  transform: translateX(3px);
+}
+@keyframes slideIn { to { opacity: 1; } }
+
+.item-rank {
+  font-family: 'Syne', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--dim);
+  text-align: center;
+  line-height: 1;
+}
+.item-card:nth-child(2) .item-rank { color: var(--yellow); }
+.item-card:nth-child(3) .item-rank { color: var(--muted); }
+.item-card:nth-child(4) .item-rank { color: #a0522d; }
+
+.item-profit-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--dim);
+  align-self: stretch;
+  min-height: 40px;
+  position: relative;
+  overflow: hidden;
+}
+.item-profit-bar::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--green);
+  border-radius: 2px;
+  transition: height 0.6s ease;
+}
+
+.item-info .item-name {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+.item-info .item-shop {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.item-prices {
+  text-align: right;
+  flex-shrink: 0;
+}
+.price-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.price-platform {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  width: 36px;
+}
+.price-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+}
+.price-val.buy { color: var(--accent2); }
+.price-val.sell { color: var(--green); }
+
+.profit-badge {
+  display: inline-block;
+  background: rgba(0,229,160,0.12);
+  border: 1px solid rgba(0,229,160,0.3);
+  color: var(--green);
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  margin-top: 4px;
+}
+.profit-badge.low {
+  background: rgba(255,106,106,0.1);
+  border-color: rgba(255,106,106,0.3);
+  color: var(--accent2);
+}
+
+/* AI推定ラベル */
+.ai-label {
+  display: inline-block;
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  color: var(--accent);
+  border: 1px solid rgba(124,106,255,0.3);
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* 空・エラー状態 */
+.empty-state {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--muted);
+}
+.empty-icon { font-size: 52px; margin-bottom: 16px; }
+.empty-state p { font-size: 14px; line-height: 1.9; }
+
+/* デバッグ */
+.debug {
+  background: #080810;
+  border: 1px solid var(--dim);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 20px;
+  display: none;
+}
+.debug.show { display: block; }
+.log-ok { color: var(--green); }
+.log-err { color: var(--accent2); }
+.log-info { color: #555570; }
+
+/* モーダル */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+.overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 520px;
+  width: 100%;
+  transform: scale(0.95);
+  transition: transform 0.2s;
+}
+.overlay.open .modal { transform: scale(1); }
+.modal-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 24px; line-height: 1.4; }
+.modal-row {
+  display: flex; justify-content: space-between;
+  padding: 14px 0; border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.modal-row:last-of-type { border-bottom: none; }
+.modal-row .ml { color: var(--muted); font-size: 13px; }
+.modal-row .mv { font-weight: 700; }
+.modal-actions { margin-top: 24px; display: flex; gap: 10px; justify-content: flex-end; }
+.btn-close {
+  background: transparent; border: 1px solid var(--border); color: var(--text);
+  padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  font-family: 'Noto Sans JP', sans-serif; transition: border-color 0.15s;
+}
+.btn-close:hover { border-color: var(--muted); }
+.btn-rakuten {
+  background: var(--accent2); color: white; border: none;
+  padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  font-weight: 700; font-family: 'Noto Sans JP', sans-serif;
+  text-decoration: none; display: inline-block; transition: opacity 0.15s;
+}
+.btn-rakuten:hover { opacity: 0.85; }
+
+.ai-analysis {
+  background: rgba(124,106,255,0.06);
+  border: 1px solid rgba(124,106,255,0.2);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  font-size: 13px;
+  color: #aaa8cc;
+  line-height: 1.7;
+}
+.ai-analysis .ai-head {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+@media (max-width: 600px) {
+  header { padding: 16px; }
+  main { padding: 24px 16px; }
+  .api-bar { padding: 12px 16px; }
+  .search-title { font-size: 24px; }
+  .item-card { grid-template-columns: 36px 1fr; }
+  .item-profit-bar { display: none; }
+  .item-prices { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="jp">楽天</span>
+    <span class="arrow">→</span>
+    <span class="us">eBay</span>
+    &nbsp;Arbitrage Scout
+  </div>
+  <div class="badge">PoC v1.0</div>
+</header>
+
+<div class="api-bar">
+  <span class="api-label">Rakuten App ID</span>
+  <div class="dot" id="dot"></div>
+  <input class="api-input" type="text" id="apiKey" placeholder="楽天アプリIDを入力..." />
+  <button class="btn-save" onclick="saveKey()">保存</button>
+</div>
+
+<main>
+  <div class="search-area">
+    <div class="search-title">
+      日本→海外<br><span class="hl">利益商品</span>を探す
+    </div>
+    <div class="search-sub">楽天の仕入れ価格 × eBay推定売値で利益率を自動計算</div>
+
+    <div class="search-box">
+      <input class="search-input" type="text" id="query" placeholder="例：ポケモンカード、ワンピース フィギュア、任天堂..." />
+      <button class="btn-search" id="searchBtn" onclick="doSearch()">🔍 リサーチ</button>
+    </div>
+
+    <div class="quick-tags">
+      <span class="quick-label">人気ジャンル：</span>
+      <button class="tag" onclick="qs('ポケモンカード')">🃏 ポケカ</button>
+      <button class="tag" onclick="qs('ワンピース フィギュア')">🏴‍☠️ フィギュア</button>
+      <button class="tag" onclick="qs('ドラゴンボール カード')">⭐ DBカード</button>
+      <button class="tag" onclick="qs('任天堂 レトロゲーム')">🎮 レトロゲーム</button>
+      <button class="tag" onclick="qs('着物 ヴィンテージ')">👘 着物</button>
+      <button class="tag" onclick="qs('万年筆 日本製')">✒️ 万年筆</button>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="status-spinner"></div>
+    <span id="statusMsg">楽天APIからデータ取得中...</span>
+  </div>
+
+  <div class="debug" id="debug"></div>
+
+  <div class="summary-grid" id="summaryGrid" style="display:none">
+    <div class="summary-card">
+      <div class="s-label">取得件数</div>
+      <div class="s-val purple" id="sCount">0</div>
+    </div>
+    <div class="summary-card">
+      <div class="s-label">平均仕入値</div>
+      <div class="s-val red" id="sAvgBuy">¥0</div>
+    </div>
+    <div class="summary-card">
+      <div class="s-label">平均利益率</div>
+      <div class="s-val green" id="sAvgProfit">0%</div>
+    </div>
+    <div class="summary-card">
+      <div class="s-label">最高利益率</div>
+      <div class="s-val yellow" id="sMaxProfit">0%</div>
+    </div>
+  </div>
+
+  <div id="resultsArea">
+    <div class="empty-state">
+      <div class="empty-icon">🌏</div>
+      <p>楽天App IDを入力して保存後、<br>検索キーワードを入れてリサーチ開始。<br><br>
+      eBay推定売値はClaude AIが<br>市場データをもとに算出します。</p>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="mTitle"></div>
+    <div id="mBody"></div>
+    <div class="ai-analysis" id="mAI" style="display:none">
+      <div class="ai-head">🤖 AI市場分析</div>
+      <div id="mAIText"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-close" onclick="closeModalDirect()">閉じる</button>
+      <a class="btn-rakuten" id="mLink" href="#" target="_blank">楽天で見る ↗</a>
+    </div>
+  </div>
+</div>
+
+<script>
+let appId = localStorage.getItem('rakutenAppId') || '';
+let items = [];
+let logs = [];
+
+window.onload = () => {
+  if (appId) {
+    document.getElementById('apiKey').value = appId;
+    document.getElementById('dot').classList.add('on');
+  }
+};
+
+function saveKey() {
+  appId = document.getElementById('apiKey').value.trim();
+  localStorage.setItem('rakutenAppId', appId);
+  document.getElementById('dot').className = 'dot' + (appId ? ' on' : '');
+  log('App ID 保存完了', 'ok');
+}
+
+function qs(q) {
+  document.getElementById('query').value = q;
+  doSearch();
+}
+
+function log(msg, type='info') {
+  const t = new Date().toLocaleTimeString();
+  logs.push(`<span class="log-${type}">[${t}] ${esc(msg)}</span>`);
+  if (logs.length > 20) logs.shift();
+  const el = document.getElementById('debug');
+  el.classList.add('show');
+  el.innerHTML = logs.join('<br>');
+  el.scrollTop = el.scrollHeight;
+}
+
+function xhrGet(url) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.timeout = 12000;
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText)); }
+        catch(e) { reject(new Error('JSONパース失敗')); }
+      } else {
+        reject(new Error(`HTTP ${xhr.status}`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('ネットワークエラー'));
+    xhr.ontimeout = () => reject(new Error('タイムアウト'));
+    xhr.send();
+  });
+}
+
+// 楽天商品検索API（CORS対応 - 楽天APIはCORSヘッダーを返す）
+async function fetchRakuten(query) {
+  const url = `https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601?` +
+    `applicationId=${encodeURIComponent(appId)}` +
+    `&keyword=${encodeURIComponent(query)}` +
+    `&hits=20` +
+    `&sort=+itemPrice` +
+    `&imageFlag=1` +
+    `&format=json`;
+  return await xhrGet(url);
+}
+
+// eBay推定売値をClaude APIで取得
+async function estimateEbayPrice(itemName, rakutenPrice) {
+  const prompt = `以下の日本の商品がeBayで売れる場合の推定売値（USD）を教えてください。
+商品名: ${itemName}
+楽天での仕入れ価格: ¥${rakutenPrice.toLocaleString()}
+
+回答はJSONのみ。形式: {"usd": 数値, "reason": "理由を一言で", "demand": "high/medium/low"}
+日本製・日本限定品はeBayで高値がつく傾向があります。eBayの手数料13%と送料$15を考慮してください。`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content || []).map(b => b.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+  } catch {
+    // AI推定失敗時はルールベースで計算
+    const usd = Math.round(rakutenPrice / 100 * 1.8) / 10 * 10;
+    return { usd, reason: 'ルールベース推定', demand: 'medium' };
+  }
+}
+
+async function doSearch() {
+  if (!appId) { alert('楽天App IDを先に保存してください。'); return; }
+  const query = document.getElementById('query').value.trim();
+  if (!query) return;
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true; btn.textContent = '検索中...';
+  document.getElementById('statusBar').classList.add('active');
+  document.getElementById('statusMsg').textContent = '楽天APIからデータ取得中...';
+  document.getElementById('resultsArea').innerHTML = '';
+  document.getElementById('summaryGrid').style.display = 'none';
+  document.getElementById('summaryGrid').classList.remove('visible');
+  logs = [];
+
+  try {
+    log('楽天API呼び出し: ' + query, 'info');
+    const data = await fetchRakuten(query);
+
+    if (!data.Items || data.Items.length === 0) {
+      showEmpty('該当商品が見つかりませんでした。キーワードを変えてみてください。');
+      return;
+    }
+
+    log(`楽天: ${data.Items.length}件取得`, 'ok');
+
+    // eBay推定（上位10件）
+    document.getElementById('statusMsg').textContent = 'AI でeBay売値を推定中...';
+    const targets = data.Items.slice(0, 10);
+    const results = [];
+
+    for (let i = 0; i < targets.length; i++) {
+      const item = targets[i].Item;
+      const buyPrice = item.itemPrice;
+      document.getElementById('statusMsg').textContent =
+        `AI推定中... ${i+1}/${targets.length} (${item.itemName.substring(0,20)}...)`;
+
+      const est = await estimateEbayPrice(item.itemName, buyPrice);
+      const sellJpy = Math.round(est.usd * 150); // 1USD≒150円
+      const ebayFee = Math.round(sellJpy * 0.13);
+      const shipping = 2250; // $15 * 150
+      const profit = sellJpy - buyPrice - ebayFee - shipping;
+      const profitRate = Math.round((profit / buyPrice) * 100);
+
+      results.push({
+        name: item.itemName,
+        shop: item.shopName,
+        buyPrice,
+        estUsd: est.usd,
+        sellJpy,
+        profit,
+        profitRate,
+        demand: est.demand,
+        reason: est.reason,
+        url: item.itemUrl,
+        image: item.mediumImageUrls?.[0]?.imageUrl || ''
+      });
+
+      log(`${item.itemName.substring(0,20)}... → $${est.usd} (${profitRate}%)`, profitRate > 30 ? 'ok' : 'info');
+    }
+
+    // 利益率順にソート
+    results.sort((a, b) => b.profitRate - a.profitRate);
+    items = results;
+    renderResults(results, query);
+
+  } catch (e) {
+    log('エラー: ' + e.message, 'err');
+    showEmpty(`エラーが発生しました:\n${e.message}\n\nApp IDが正しいか確認してください。`);
+  }
+
+  btn.disabled = false; btn.textContent = '🔍 リサーチ';
+  document.getElementById('statusBar').classList.remove('active');
+}
+
+function renderResults(results, query) {
+  // サマリー
+  const avgBuy = Math.round(results.reduce((a,r)=>a+r.buyPrice,0)/results.length);
+  const avgProfit = Math.round(results.reduce((a,r)=>a+r.profitRate,0)/results.length);
+  const maxProfit = Math.max(...results.map(r=>r.profitRate));
+
+  document.getElementById('sCount').textContent = results.length;
+  document.getElementById('sAvgBuy').textContent = '¥' + avgBuy.toLocaleString();
+  document.getElementById('sAvgProfit').textContent = avgProfit + '%';
+  document.getElementById('sMaxProfit').textContent = maxProfit + '%';
+  document.getElementById('summaryGrid').style.display = 'grid';
+  setTimeout(() => document.getElementById('summaryGrid').classList.add('visible'), 50);
+
+  // リスト
+  const maxRate = maxProfit || 1;
+  const list = results.map((r, i) => {
+    const barHeight = Math.max(10, Math.min(100, (r.profitRate / maxRate) * 100));
+    const isGood = r.profitRate > 30;
+    return `<div class="item-card" onclick="showDetail(${i})" style="animation-delay:${i*50}ms">
+      <div class="item-rank">${i+1}</div>
+      <div class="item-profit-bar" style="--h:${barHeight}%">
+        <style>.item-card:nth-child(${i+2}) .item-profit-bar::after{height:${barHeight}%;background:${isGood?'var(--green)':'var(--accent2)'}}</style>
+      </div>
+      <div class="item-info">
+        <div class="item-name">${esc(r.name.substring(0,50))}${r.name.length>50?'…':''}<span class="ai-label">AI推定</span></div>
+        <div class="item-shop">${esc(r.shop)}</div>
+      </div>
+      <div class="item-prices">
+        <div class="price-row"><span class="price-platform">仕入</span><span class="price-val buy">¥${r.buyPrice.toLocaleString()}</span></div>
+        <div class="price-row"><span class="price-platform">売値</span><span class="price-val sell">$${r.estUsd}</span></div>
+        <div class="profit-badge ${isGood?'':'low'}">${r.profitRate > 0 ? '+' : ''}${r.profitRate}%</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('resultsArea').innerHTML =
+    `<div class="results-header">
+      <span class="results-title">「${esc(query)}」— 利益率順</span>
+      <span class="sort-note">eBay売値はAI推定 / 手数料13%+送料$15込み</span>
+    </div>` + list;
+}
+
+function showDetail(idx) {
+  const r = items[idx];
+  if (!r) return;
+  document.getElementById('mTitle').textContent = r.name.substring(0, 60) + (r.name.length > 60 ? '…' : '');
+  document.getElementById('mBody').innerHTML = `
+    <div class="modal-row"><span class="ml">仕入れ価格（楽天）</span><span class="mv" style="color:var(--accent2)">¥${r.buyPrice.toLocaleString()}</span></div>
+    <div class="modal-row"><span class="ml">eBay推定売値</span><span class="mv" style="color:var(--green)">$${r.estUsd}（約¥${r.sellJpy.toLocaleString()}）</span></div>
+    <div class="modal-row"><span class="ml">eBay手数料（13%）</span><span class="mv">-¥${Math.round(r.sellJpy*0.13).toLocaleString()}</span></div>
+    <div class="modal-row"><span class="ml">国際送料（想定）</span><span class="mv">-¥2,250（$15）</span></div>
+    <div class="modal-row"><span class="ml">推定利益</span><span class="mv" style="color:${r.profit>0?'var(--green)':'var(--accent2)'}">¥${r.profit.toLocaleString()}</span></div>
+    <div class="modal-row"><span class="ml">利益率</span><span class="mv" style="color:${r.profitRate>30?'var(--green)':'var(--accent2)'}">${r.profitRate}%</span></div>
+    <div class="modal-row"><span class="ml">eBay需要</span><span class="mv">${{high:'🔥 高い',medium:'📊 普通',low:'❄️ 低い'}[r.demand]||'—'}</span></div>
+  `;
+  document.getElementById('mAIText').textContent = r.reason;
+  document.getElementById('mAI').style.display = 'block';
+  document.getElementById('mLink').href = r.url;
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeModal(e) { if (e.target.id==='overlay') closeModalDirect(); }
+function closeModalDirect() { document.getElementById('overlay').classList.remove('open'); }
+
+function showEmpty(msg) {
+  document.getElementById('resultsArea').innerHTML =
+    `<div class="empty-state"><div class="empty-icon">⚠️</div><p style="white-space:pre-wrap">${esc(msg)}</p></div>`;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
